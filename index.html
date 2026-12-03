@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>건축법 조문 네트워크</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE work — 법제 분석 보고, 신문 그래픽 데스크의 절제
+   IDEA 법령 체계표: 왼쪽은 건축법 목차(법→장→조), 오른쪽은 타법 목차(소관부처→법령→조항), 가운데로 인용선이 건너감
+   PICTURE 두 목차 사이의 인용 다리(위계도), 보조로 힘-기반 네트워크
+   COLOUR 석회 바탕 #e7e4df, 흰 패널, 먹색, 벽돌색 #c8371e = 타법 연결
+   TYPE IBM Plex Sans KR 700 제목 + Noto Sans KR 본문
+   LAYOUT 상단 결론+수치 띠 → 조작 줄 → 그림(2/3)+선택 카드(1/3) → 순위 4칸; 폰은 세로 쌓기 */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211e1b);--ink:light-dark(#14120f,#ece8e2);--mut:light-dark(#5f5a54,#a39d95);
+--rule:light-dark(#cfcac2,#3a3530);--faint:light-dark(#c9c4bc,#4a443e);--acc:light-dark(#c8371e,#ec6a4f);--law:light-dark(#2b2723,#d9d3ca);
+--ei:light-dark(#8a8279,#8d867d);--sub:light-dark(#6d6a9c,#a6a3d6);--band:light-dark(#f3f1ed,#2a2622);
+--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);
+--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,44px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1360px;margin:0 auto}
+.graph .wrap{max-width:none}
+h1{font:700 clamp(28px,3.6vw,44px)/1.12 "IBM Plex Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance;max-width:24em}
+.hrow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#appbtn{font:600 15px "Noto Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--panel);cursor:pointer;margin-top:6px}
+#appbtn:hover{background:var(--acc);border-color:var(--acc)}
+body.app header.band{padding-block:12px}body.app header .lede,body.app header .stats{display:none}body.app h1{font-size:24px;margin:0}
+.lede{color:var(--mut);max-width:70ch;margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));margin-top:22px;border-top:2px solid var(--ink)}
+.stats div{padding:10px 14px 4px 0;border-right:1px solid var(--rule)}.stats div:last-child{border:0}
+.stats b{display:block;font:700 clamp(26px,3vw,36px)/1.1 "IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.stats span{font-size:14px;color:var(--mut)}
+.graph{padding-top:0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.ctl label{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{font:500 14px "Noto Sans KR",sans-serif;border:0;background:none;color:var(--ink);padding:0 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+select,input[type=search]{font:16px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:8px;min-height:40px;padding:0 10px}
+input[type=search]{width:13em}
+.chk{display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer;color:var(--ink)!important}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 0;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend .sq{border-radius:2px}
+.legend .ln{width:20px;height:0;border-radius:0;border-top:2px solid;vertical-align:3px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}
+.fig{position:relative;height:clamp(520px,calc(100svh - 160px),1600px);background:var(--panel);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+#hbox{position:absolute;inset:0;overflow:auto}
+#hs{display:block}
+#ns{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#load{position:absolute;left:16px;top:14px;font-size:14px;color:var(--mut)}
+.hint{position:absolute;right:12px;bottom:10px;font-size:13px;color:var(--mut);pointer-events:none;background:var(--panel);padding:0 4px}
+svg text{font-family:"Noto Sans KR",sans-serif;fill:var(--ink)}
+#ns text{paint-order:stroke;stroke:var(--panel);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+.e{fill:none;vector-effect:non-scaling-stroke}
+.ld{stroke:var(--mut);stroke-width:.8;fill:none;opacity:.7;vector-effect:non-scaling-stroke}
+.eh{stroke:var(--law);stroke-opacity:.22;stroke-dasharray:1 3}
+.ei{stroke:var(--ei);stroke-opacity:.3}
+.ee,.ep{stroke:var(--acc);stroke-opacity:.38}
+.ed{stroke:var(--sub);stroke-opacity:.35;stroke-dasharray:4 2}
+.sel .e{stroke-opacity:.05}.e.hot,.sel .e.hot{stroke-opacity:.95}
+.e.out,.sel .e.out{stroke:var(--acc);stroke-opacity:.9}.e.in,.sel .e.in{stroke:var(--c1);stroke-opacity:.9}
+.dir{font-weight:700}.dir.o{color:var(--acc)}.dir.i{color:var(--c1)}
+.ref{color:var(--acc);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}.ref:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.ref.law{text-decoration:none;font-weight:500}
+#back{font:500 14px "Noto Sans KR",sans-serif;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}#back:disabled{opacity:.45;cursor:default}
+kbd{font:12px "Noto Sans KR",sans-serif;border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 4px;margin-left:6px;color:var(--mut)}
+.n{stroke:var(--panel);stroke-width:1.2;vector-effect:non-scaling-stroke;cursor:pointer}
+.sel .n{opacity:.14}.sel .n.on{opacity:1}
+.n.me{stroke:var(--acc);stroke-width:3}
+.r{cursor:pointer}
+.r .hh{fill:var(--mut)}
+.r text{font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.rng{display:inline-flex;align-items:center;gap:8px;min-height:40px}.rng input{accent-color:var(--acc);width:130px;height:28px}.rng output{font-variant-numeric:tabular-nums;color:var(--ink);min-width:3ch}
+.r .hd{font-weight:700}.r .md{font-weight:500}
+.r:hover text{fill:var(--acc)}
+.sel .r text{opacity:.4}.sel .r.on text{opacity:1}
+.r.me text{fill:var(--acc);font-weight:700;opacity:1}
+.cr{cursor:pointer}.cr text{fill:var(--mut);font-size:12px}
+.gd{stroke:var(--rule);fill:none}
+.bk{fill:var(--band)}
+.tb{fill:color-mix(in srgb,var(--acc) 4%,var(--panel))}
+.zl{font-size:12px;fill:var(--mut)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:13px;line-height:1.4;padding:6px 9px;border-radius:6px;max-width:300px;display:none;z-index:3}
+aside{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px 18px;height:clamp(520px,calc(100svh - 160px),1600px);overflow-y:auto}
+.zbar{position:absolute;right:10px;top:10px;display:flex;gap:4px;z-index:4;flex-wrap:wrap;justify-content:flex-end}
+.zbar button{min-width:38px;min-height:38px;padding:0 10px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:8px;font:600 15px "Noto Sans KR",sans-serif;cursor:pointer;box-shadow:0 1px 0 var(--rule)}
+.zbar button:hover{border-color:var(--ink)}
+.zbar #zv{font:500 13px "Noto Sans KR",sans-serif;min-width:58px;font-variant-numeric:tabular-nums}
+.zbar .wb[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+body.wide{overflow:hidden}
+body.wide .graph{position:fixed;inset:0;z-index:50;background:var(--bg);padding:10px max(1vw,10px);overflow:hidden}
+body.wide .graph .wrap{display:flex;flex-direction:column;height:100%}
+body.wide .main{flex:1;min-height:0}
+body.wide .fig,body.wide aside{height:100%;max-height:none}
+body.nopanel .main{grid-template-columns:minmax(0,1fr)}body.nopanel aside{display:none}
+aside h2{font:700 21px/1.25 "IBM Plex Sans KR",sans-serif;margin:2px 0 4px;letter-spacing:-.01em}
+aside .sub{font-size:14px;color:var(--mut);margin:0 0 12px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.kv div{border-top:2px solid var(--ink);padding-top:4px}
+.kv b{display:block;font:700 22px/1.15 "IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.kv span{font-size:13px;color:var(--mut)}
+aside h3{font:600 15px "IBM Plex Sans KR",sans-serif;margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+aside h4{font:600 13.5px "Noto Sans KR",sans-serif;margin:10px 0 2px;color:var(--mut)}
+.ll{list-style:none;margin:0;padding:0;font-size:14px}
+.ll li{padding:4px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;cursor:pointer}
+.ll li:hover span:first-child{color:var(--acc)}
+.ll li em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:13px;color:var(--acc);margin:8px 0 0}
+.ranks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 36px}
+.ranks h2{font:700 19px/1.25 "IBM Plex Sans KR",sans-serif;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:minmax(8em,19em) minmax(0,1fr) 2.6em;gap:10px;align-items:center;padding:4px 0;font-size:14px;cursor:pointer;border:0;background:none;color:var(--ink);width:100%;text-align:left;font-family:inherit}
+.row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:12px;border-radius:0 3px 3px 0;background:var(--c1);opacity:.85}
+.bar.l{background:var(--acc)}.bar.s{background:var(--sub)}.bar.m{background:var(--law)}
+.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.txt{margin:0 0 12px}.txt summary{font:600 15px "IBM Plex Sans KR",sans-serif;cursor:pointer;padding:4px 0;min-height:32px}
+.txt div{white-space:pre-wrap;font-size:14px;line-height:1.7;max-height:340px;overflow:auto;background:var(--band);border-left:3px solid var(--acc);padding:10px 12px;border-radius:0 6px 6px 0}
+.txt mark{background:none;color:var(--acc);font-weight:500}
+.dlh{font:700 19px/1.25 "IBM Plex Sans KR",sans-serif;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.dls{max-width:90ch}
+.dlg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
+.dlc{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);text-decoration:none;min-height:44px}
+.dlc:hover{border-color:var(--acc)}.dlc b{font:600 16px "IBM Plex Sans KR",sans-serif}.dlc span{font-size:14px;color:var(--mut)}.dlc em{font-style:normal;color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
+#dlmsg{margin-top:8px;min-height:1.5em}
+footer{font-size:13px;color:var(--mut)}
+footer p{max-width:92ch;margin:0 0 6px}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}aside{height:auto;max-height:560px}body.wide .main{grid-template-rows:minmax(0,1fr) auto}body.wide aside{height:auto;max-height:40vh}}
+@media(max-width:700px){.ranks{grid-template-columns:minmax(0,1fr)}.fig{height:520px}.row{grid-template-columns:minmax(6em,12em) minmax(0,1fr) 2.4em}input[type=search]{width:100%}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<div class="hrow"><h1>건축법 법령 연계 네트워크</h1><button id="appbtn" hidden>앱으로 설치</button></div>
+<p class="lede">현행 건축법 조문을 가운데에 법→장→조 순으로 세우고, 건축법이 부르는 다른 법의 조항을 왼쪽(소관부처→법령→조항)에, 건축법을 구체화하는 시행령·시행규칙 조문을 오른쪽에 놓아 인용·위임선을 이었습니다. 제11조 한 조문에서 23개, 제22조에서 14개 법령으로 선이 건너갑니다. 이 법들의 인허가를 받은 것으로 보는 ‘인허가 의제’ 조항이기 때문입니다.</p>
+<div class="stats" id="stats"></div>
+</div></header>
+
+<section class="band graph"><div class="wrap">
+<div class="ctl">
+ <button id="back" disabled title="이전 선택으로 (Ctrl+C, 글자를 선택하지 않았을 때)">← 돌아가기<kbd>Ctrl+C</kbd></button>
+ <span class="seg" role="group" aria-label="보기"><button id="v-h" aria-pressed="true">위계도</button><button id="v-n" aria-pressed="false">네트워크</button></span>
+ <span class="seg only-n" role="group" aria-label="타법 단위" hidden><button id="u-l" aria-pressed="true">타법: 법령 단위</button><button id="u-p" aria-pressed="false">조항 단위</button></span>
+ <span class="seg" role="group" aria-label="초점"><button id="fo" aria-pressed="true">선택한 것과 연결만</button><button id="fa" aria-pressed="false">전체</button></span>
+ <span class="seg" role="group" aria-label="연결 방향"><button id="d-b" aria-pressed="true">양방향</button><button id="d-o" aria-pressed="false" title="선택 항목이 인용하는 것">→ 나가는 것만</button><button id="d-i" aria-pressed="false" title="선택 항목을 인용하는 것">← 들어오는 것만</button></span>
+ <label class="rng">간격 <input type="range" id="sp" min="0.5" max="2.5" step="0.1" value="1"><output id="spv">1.0×</output></label>
+ <label class="rng">글자 <input type="range" id="fsz" min="0.7" max="1.8" step="0.05" value="1"><output id="fszv">1.0×</output></label>
+ <label class="rng">노드 <input type="range" id="nsz" min="0.3" max="3" step="0.1" value="1"><output id="nszv">1.0×</output></label>
+ <span class="seg only-h" role="group" aria-label="펼침 단계"><button id="f-h" aria-pressed="false">항까지</button><button id="f-all" aria-pressed="true">조까지</button><button id="f-mid" aria-pressed="false">장·법령 단위</button></span>
+ <label class="only-n" hidden>색 <select id="col"><option value="fc">조문 기능</option><option value="cm">연결 묶음(커뮤니티)</option><option value="mi">타법 소관부처</option></select></label>
+ <label class="chk only-n" hidden><input type="checkbox" id="alllab">모든 노드 이름</label>
+ <label class="only-n" hidden>크기 <select id="sz"><option value="pr">PageRank</option><option value="ii">피인용 수</option><option value="ol">연계 타법 수</option><option value="bc">매개 중심성</option></select></label>
+ <label class="chk"><input type="checkbox" id="e-i" checked>조문 간 인용</label>
+ <label class="chk"><input type="checkbox" id="e-e" checked>타법 인용</label>
+ <label class="chk"><input type="checkbox" id="e-d">하위법령 위임</label>
+ <label class="chk"><input type="checkbox" id="e-x">삭제 조문</label>
+ <input type="search" id="q" list="ql" placeholder="조문·조항·법령 찾기" aria-label="조문, 조항 또는 법령 찾기"><datalist id="ql"></datalist>
+</div>
+<div class="legend" id="legend"></div>
+<div class="main">
+ <div class="fig" id="fig">
+  <div class="zbar" role="toolbar" aria-label="확대·축소"><button id="zo" title="축소 (Ctrl+휠)">−</button><button id="zv" title="화면에 맞춤">맞춤</button><button id="zi" title="확대 (Ctrl+휠)">+</button><button id="pt" class="wb" aria-pressed="true" title="오른쪽 카드 보이기/숨기기">카드</button><button id="wd" class="wb" aria-pressed="false" title="화면 가득 (Esc로 닫기)">⤢ 넓게</button></div>
+  <div id="hbox"><svg id="hs" aria-label="건축법–타법 위계도"><defs><marker id="mo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--acc)"/></marker><marker id="mi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--c1)"/></marker></defs><g id="hg"></g></svg></div>
+  <svg id="ns" hidden aria-label="건축법 조문 네트워크"><defs><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--acc)"/></marker><marker id="ni" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--c1)"/></marker></defs><g id="vp"></g></svg>
+  <div id="load">불러오는 중…</div><div class="tip" id="tip"></div>
+ </div>
+ <aside id="panel" aria-live="polite"></aside>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap ranks" id="ranks"></div></section>
+
+<section class="band" id="dl"><div class="wrap">
+<h2 class="dlh">데이터 내려받기</h2>
+<p class="sub dls">이 페이지를 만든 노드·엣지 표입니다. UTF-8(BOM) CSV라 엑셀에서 바로 열립니다. Gephi·NetworkX 등에서는 nodes의 <code>id</code>, edges의 <code>source</code>·<code>target</code>을 쓰고, <code>edge_type</code>으로 조 단위·항 단위·위임을 골라 쓰면 됩니다.</p>
+<div class="dlg">
+ <a class="dlc" href="data/%EA%B1%B4%EC%B6%95%EB%B2%95_%EC%A1%B0%EB%AC%B8%EB%84%A4%ED%8A%B8%EC%9B%8C%ED%81%AC_nodes.csv" download="건축법_조문네트워크_nodes.csv" data-f="건축법_조문네트워크_nodes.csv"><b>노드 (nodes.csv)</b><span>2,379행 · 법령·장·조·항 위계, 기능분류, 개정, 위임, 중심성 지표</span><em>1.0 MB ↓</em></a>
+ <a class="dlc" href="data/%EA%B1%B4%EC%B6%95%EB%B2%95_%EC%A1%B0%EB%AC%B8%EB%84%A4%ED%8A%B8%EC%9B%8C%ED%81%AC_edges.csv" download="건축법_조문네트워크_edges.csv" data-f="건축법_조문네트워크_edges.csv"><b>엣지 (edges.csv)</b><span>6,065행 · 포함·내부인용·타법인용·위임, 조 단위와 항 단위</span><em>1.3 MB ↓</em></a>
+ <a class="dlc" href="data/%EA%B1%B4%EC%B6%95%EB%B2%95_%EC%A1%B0%EB%AC%B8%EB%84%A4%ED%8A%B8%EC%9B%8C%ED%81%AC_%EC%BD%94%EB%93%9C%EB%B6%81.csv" download="건축법_조문네트워크_코드북.csv" data-f="건축법_조문네트워크_코드북.csv"><b>코드북 (코드북.csv)</b><span>각 열과 엣지 유형 설명</span><em>5 KB ↓</em></a>
+</div>
+<p class="sub" id="dlmsg" aria-live="polite"></p>
+</div></section>
+<footer class="band"><div class="wrap">
+<p>원문: 국가법령정보센터 「건축법」(법률 제21065호, 2025.10.1 시행 현행본)과 인용된 각 법률의 현행 원문 — 시점별 원문을 담은 legalize-kr 저장소에서 받음. 부칙 제외. 2027년 시행 예정 건축법 개정분은 반영하지 않았습니다. 위계도는 조를 ①②… 항으로 나눠 볼 수 있습니다(‘항까지’). 항 단위 선은 인용 표현이 나온 항에서 출발하고, 대상은 ‘제○조제○항’처럼 항이 지정되면 그 항, 아니면 조로 이었습니다. 같은 조 안의 ‘제○항’ 참조와 ‘같은 조 제○항’도 따라갑니다. 항 단위 선을 조 단위로 모으면 기존 조 단위 연결과 1,270건 중 1,269건이 일치합니다. 하위법령은 현행 「건축법 시행령」(2026.11.12 시행)과 「건축법 시행규칙」(2026.2.27 시행)을 조문 단위로 넣었습니다. 위임 선은 하위법령 조문이 ‘법 제○조’(시행규칙은 ‘영 제○조’도)를 언급하는 곳에서 상위 조문 → 하위 조문 방향으로 이었습니다. 상위 조문을 언급하지 않는 하위법령 조문은 장 아래에만 놓입니다. 타법 조항 제목은 그 법의 현행 원문 기준이며, 「기술사법」과 폐지된 「소방시설 설치ㆍ유지 및 안전관리에 관한 법률」 조항은 제목을 확인하지 못했습니다.</p>
+<p>조문 간 인용은 「」 밖의 ‘제○조’, 타법 인용은 「법령명」과 ‘같은 법’ 뒤의 조항, 조례 위임은 ‘조례’ 언급으로 잡았습니다. 범위 인용(제56조부터 제62조까지)은 조마다 나눠 세고, 범위 안의 삭제 조는 뺐습니다. 장·법령 단위로 접으면 아래 조항의 선이 상위 칸으로 모여 굵어집니다. 기능 분류는 조문 제목 키워드 규칙 분류이고, 중심성·커뮤니티는 위임을 뺀 망에서 두 번 계산했습니다. 법령 단위는 건축법 조문–타법 법령 망, 조항 단위는 건축법 조문–타법 조항 망(조항을 특정하지 않은 인용만 법령 노드로)입니다. 조항 단위 망에서 조항과 소속 법령을 잇는 점선은 배치용이며 지표 계산에는 넣지 않았습니다.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FC=['건축기준','인허가·절차','특례·완화·협정','조직·위원회·분쟁','총칙·적용범위','감독·처분·행정·민원','벌칙·과태료'];
+const st={fs:1,ns:1,fold:'j',unit:'l',h:true,dir:'b',sp:1,focus:true,view:'h',col:'fc',sz:'pr',i:true,e:true,d:false,x:false,sel:null};
+const tip=$('#tip'),fig=$('#fig');
+let HE=[],EL=[],EP=[],AR={},MAX={},byId=new Map(),hist=[],goingBack=false,TX=null,N=[],E=[],EN=[],MI=[],CM=[],zk=1,collapsed=new Set(),rowEdges=new Map();
+const RW=(n,s)=>(n.t==='l'?`[${n.ls}]`:n.t==='d'?n.lb:n.lb);
+const fcColor=n=>n.st==='삭제'?'var(--faint)':`var(--c${FC.indexOf(n.fc)+1})`;
+
+async function load(){
+  const r=await fetch('data.json');if(!r.ok)throw new Error(r.status);
+  if(!r.body)return r.json();
+  const rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('#load').textContent=`데이터 받는 중… ${Math.round(got/1024)} KB`;}
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+
+function init(D){
+  N=D.nodes;N.forEach((n,i)=>{n.i=i;n.out=[];n.inn=[];n.kids=[];if(n.t==='d')n.par=-1;});
+  N.forEach(n=>{if(n.par>=0)N[n.par].kids.push(n);byId.set(n.id,n);});
+  E=D.edges.map(([s,t,ty,w])=>({s:N[s],t:N[t],ty,w}));
+  E.forEach(e=>{e.s.out.push(e);e.t.inn.push(e);});
+  N.forEach(n=>{n.hout=[];n.hinn=[];});
+  HE=(D.hedges||[]).map(([s,t,ty,w])=>({s:N[s],t:N[t],ty,w}));HE.forEach(e=>{e.s.hout.push(e);e.t.hinn.push(e);});
+  collapsed=new Set(N.filter(n=>'aps'.includes(n.t)&&n.kids.length).map(n=>n.i));
+  const agg=new Map();
+  E.forEach(e=>{const t=e.ty==='p'?N[e.t.par]:e.t,ty=e.ty==='p'?'e':e.ty,k=e.s.i+'|'+t.i;
+    if(!agg.has(k))agg.set(k,{s:e.s,t,ty,w:0});agg.get(k).w+=e.w;});
+  EL=[...agg.values()];N.forEach(n=>{n.nout_l=[];n.ninn_l=[];n.nout_p=[];n.ninn_p=[];n.pr1=n.pr;n.bc1=n.bc;n.cm1=n.cm;});
+  EL.forEach(e=>{e.s.nout_l.push(e);e.t.ninn_l.push(e);});
+  EP=E.map(e=>({s:e.s,t:e.t,ty:e.ty==='p'?'e':e.ty,w:e.w})).concat(N.filter(n=>n.t==='p').map(n=>({s:N[n.par],t:n,ty:'h',w:1})));
+  EP.forEach(e=>{e.s.nout_p.push(e);e.t.ninn_p.push(e);});
+  [...N].filter(n=>n.pr2!==undefined&&(n.t==='a'||n.t==='p'||n.t==='l')).sort((a,b)=>b.pr2-a.pr2).forEach((n,i)=>n.r_pr2=i+1);
+  [...N].filter(n=>n.bc2!==undefined&&(n.t==='a'||n.t==='p'||n.t==='l')).sort((a,b)=>b.bc2-a.bc2).forEach((n,i)=>n.r_bc2=i+1);
+  ['pr','bc'].forEach(k=>N.filter(n=>n.t==='a'||n.t==='l').sort((a,b)=>b[k]-a[k]).forEach((n,i)=>n['r_'+k]=i+1));
+  MI=N.filter(n=>n.t==='m').map(n=>[n.tt,n.tc]);
+  st.unit='l';applyUnit();stats();ranks();
+  $('#ql').innerHTML=N.filter(n=>'aclpmsu'.includes(n.t)).map(n=>`<option value="${esc(n.t==='l'?n.lb.replace('법령 전체',n.id):n.lb)}">`).join('');
+  $('#load').remove();legend();
+  select(N.find(n=>n.no==='제11조'&&n.t==='a'));
+}
+
+/* ---------- 위계도 ---------- */
+const visN=n=>!(n.st==='삭제'&&(n.t==='a'||n.t==='s')&&!st.x);
+function rowsOf(roots){const out=[];const walk=(n,d)=>{if(n.t!=='h'&&!visN(n))return;out.push({n,d});if(!collapsed.has(n.i))(n.kids||[]).forEach(k=>walk(k,d+1));};roots.forEach(r=>walk(r,0));return out;}
+function rep(n,vis){let x=n;while(x&&!vis.has(x.i)){x=x.par>=0?N[x.par]:null;}return x;}
+
+const mctx=document.createElement('canvas').getContext('2d');
+function rowText(n){if(n.t==='l')return `[${n.ls}] ${n.id}`;if(n.t!=='h')return n.lb;const pt=TX?paraText(n).split('\n')[0]:'';return pt?pt.replace(/^\S\s*/,n.k+' '):`${n.k} ${n.sn}`;}
+function wrapT(s,px,fs,bold){mctx.font=`${bold?700:400} ${fs}px "Noto Sans KR", sans-serif`;const W=t=>mctx.measureText(t).width;const out=[];let cur='';
+  for(const tok of s.split(/(?<=\s)/)){if(W(cur+tok)<=px){cur+=tok;continue;}
+    if(cur.trim()){out.push(cur.trimEnd());cur='';}
+    let t=tok;while(W(t)>px){let k=t.length;while(k>1&&W(t.slice(0,k))>px)k--;out.push(t.slice(0,k));t=t.slice(k);}cur=t;}
+  if(cur.trim())out.push(cur.trimEnd());return out.length?out:[''];}
+function trunc(s,px,fs,bold){mctx.font=`${bold?700:400} ${fs}px "Noto Sans KR", sans-serif`;if(mctx.measureText(s).width<=px)return s;
+  let lo=4,hi=s.length;while(lo<hi){const m=(lo+hi+1)>>1;mctx.measureText(s.slice(0,m)+'…').width<=px?lo=m:hi=m-1;}return s.slice(0,lo)+'…';}
+function drawH(){
+  const box=$('#hbox'),svg=$('#hs'),g=$('#hg');
+  const Wc=box.clientWidth;if(!Wc||!N.length)return;
+  const okE=e=>(e.ty==='i'?st.i:e.ty==='d'?st.d:st.e)&&visN(e.s)&&visN(e.t);
+  let F=null,base=null;
+  if(st.focus&&st.sel){
+    base=new Set([st.sel]);const desc=n=>(n.kids||[]).forEach(k=>{if(visN(k)){base.add(k);desc(k);}});if('rcmlugaps'.includes(st.sel.t))desc(st.sel);
+    F=new Set(base);for(const n of base){if(st.dir!=='i')n.hout.forEach(e=>{if(okE(e))F.add(e.t);});if(st.dir!=='o')n.hinn.forEach(e=>{if(okE(e))F.add(e.s);});}
+    for(const n of [...F]){let x=n.par>=0?N[n.par]:null;while(x){F.add(x);x=x.par>=0?N[x.par]:null;}}
+  }
+  const keep=n=>!F||F.has(n);
+  const rowsF=roots=>{if(!F)return rowsOf(roots);const out=[];const deep=st.fold==='h'||st.sel.t==='h';const walk=(n,d)=>{if(!keep(n)||!visN(n))return;out.push({n,d});if(!deep&&'aps'.includes(n.t))return;(n.kids||[]).forEach(k=>walk(k,d+1));};roots.forEach(r=>walk(r,0));return out;};
+  const L=rowsF([N.find(n=>n.t==='r')]);
+  const R=st.d?rowsF(N.filter(n=>n.t==='u'||n.t==='d')):[];
+  const T=st.e?rowsF(N.filter(n=>n.t==='m')):[];
+  const hasT=T.length>0,hasR=R.length>0;
+  const minW=hasR&&hasT?1080:hasR||hasT?880:640,fitZ=Math.min(1,Wc/minW),z=st.hz??fitZ;
+  const W=z<=fitZ?Wc/z:Math.max(minW,Wc/z);drawH.z=z;drawH.fitZ=fitZ;
+  // 열 폭: 타법 | 간격1 | 건축법 | 간격2 | 하위법령
+  const fr=hasT&&hasR?[.27,.12,.31,.08,.22]:hasT?[.37,.19,.44,0,0]:hasR?[0,.16,.42,.1,.32]:[0,.22,.6,0,0];
+  const TW=W*fr[0],ML=TW+W*fr[1],MR=ML+W*fr[2],RX=MR+W*fr[3],G1=ML-TW,G2=RX-MR,TX=TW-6;
+  const FS=st.fs,RH=F?Math.max(16*FS,24*st.sp*FS):Math.max(16*FS,19*st.sp*FS),Y0=34;
+  const lens=[T.length,L.length,R.length],nMax=Math.max(...lens,1);
+  const rh=k=>F?RH:Math.min(RH*1.6,nMax*RH/Math.max(1,k)),off=k=>F?(nMax-k)*RH/2:0;
+  const ind=r=>r.side==='T'?8:r.side==='L'?ML+10:RX+14;
+  const geo=(r,side)=>{const tx=(side==='T'?8:side==='L'?ML+10:RX+14)+r.d*18+14;return [tx,side==='T'?TX-tx-10:side==='L'?MR-tx-8:W-tx-10];};
+  const LH=17*FS,colH={};
+  if(F){[[T,'T'],[L,'L'],[R,'R']].forEach(([rows,side])=>{let y=0;rows.forEach(r=>{const n=r.n,[tx,room]=geo(r,side),b=r.d===0||n.t==='c'||n.t==='g'||n.t==='l';
+      r.lines=wrapT(rowText(n),room,(n.t==='h'?12.5:13)*FS,b);r.h=r.lines.length*LH+Math.max(7,RH-LH);r.top=y;y+=r.h;});colH[side]=y;});}
+  const Hc=F?Math.max(colH.T||0,colH.L||0,colH.R||0):nMax*RH;
+  const H=Y0+Hc+30;
+  svg.setAttribute('width',W*z);svg.setAttribute('height',H*z);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);zlabel();
+  const pos=new Map();
+  const place=(rows,side,dx)=>rows.forEach((r,k)=>{r.side=side;r.dx=dx;
+    if(F){const o=(Hc-colH[side])/2;r.y=Y0+o+r.top+Math.max(7,RH-LH)/2+LH/2;}else r.y=Y0+off(rows.length)+rh(rows.length)*(k+.5);
+    if(r.n.i>=0)pos.set(r.n.i,r);});
+  place(T,'T',TX);place(L,'L',ML);place(R,'R',RX);
+  const vis=new Set(pos.keys());
+  const sel=st.sel&&vis.has(st.sel.i)?st.sel:(st.sel?rep(st.sel,vis):null);
+  let h='';
+  if(hasT)h+=`<text class="zl" x="10" y="18">◀ 타법 (소관부처→법령→조항)</text>`;
+  h+=`<text class="zl" x="${ML+10}" y="18">건축법 (법→장→조)</text>`;
+  if(hasR)h+=`<text class="zl" x="${RX+14}" y="18">하위법령 (법령→장→조) ▶</text>`;
+  // 띠
+  const band=r=>{if(!(r.d===0&&r.n.t!=='r'||r.n.t==='c'||r.n.t==='g'))return;const hh=F?r.h:rh(r.side==='T'?T.length:r.side==='L'?L.length:R.length),y0=F?r.y-Math.max(7,RH-LH)/2-LH/2:r.y-hh/2;
+    const [x,w]=r.side==='T'?[0,TW]:r.side==='L'?[ML-4,MR-ML+4]:[RX,W-RX];h+=`<rect class="bk" x="${x}" y="${y0}" width="${w}" height="${hh}"/>`;};
+  [...T,...L,...R].forEach(band);
+  // 가이드선
+  const guides=rows=>{rows.forEach((r,k)=>{if(r.d===0)return;let p=k-1;while(p>=0&&rows[p].d>=r.d)p--;const gx=ind(r)+(r.d-1)*18+5;
+    h+=`<path class="gd" d="M${gx},${p<0?r.y-RH:rows[p].y+5}V${r.y}H${gx+10}"/>`;});};
+  guides(T);guides(L);guides(R);
+  // 인용·위임선
+  const agg=new Map();
+  for(const e of HE){if(!okE(e))continue;if(base&&!((st.dir!=='i'&&base.has(e.s))||(st.dir!=='o'&&base.has(e.t))))continue;
+    const a=rep(e.s,vis),b=rep(e.t,vis);if(!a||!b||a===b)continue;
+    const k=a.i+'|'+b.i;if(!agg.has(k))agg.set(k,{a,b,ty:e.ty==='p'?'e':e.ty,w:0});agg.get(k).w+=e.w;}
+  rowEdges=new Map();let pi=0;
+  for(const x of agg.values()){const A=pos.get(x.a.i),B=pos.get(x.b.i);let d;const dy=Math.abs(B.y-A.y);
+    if(A.side==='L'&&B.side==='T'){const m=G1*.5;d=`M${ML},${A.y}C${ML-m},${A.y} ${TX+m},${B.y} ${TX},${B.y}`;}
+    else if(A.side==='L'&&B.side==='L'){const k=22+Math.min(dy*.32,G1*.45);d=`M${ML},${A.y}C${ML-k},${A.y} ${ML-k},${B.y} ${ML},${B.y}`;}
+    else if(A.side==='L'&&B.side==='R'){const m=Math.max(G2*.5,30);d=`M${MR},${A.y}C${MR+m},${A.y} ${RX-m},${B.y} ${RX},${B.y}`;}
+    else if(A.side==='R'&&B.side==='R'){const k=18+Math.min(dy*.3,G2*.8);d=`M${RX},${A.y}C${RX-k},${A.y} ${RX-k},${B.y} ${RX},${B.y}`;}
+    else{d=`M${A.dx},${A.y}L${B.dx},${B.y}`;}
+    const isO=st.dir!=='i'&&(base?base.has(x.a):(sel&&x.a===sel)),isI=!isO&&st.dir!=='o'&&(base?base.has(x.b):(sel&&x.b===sel));
+    const dir=isO?' hot out':isI?' hot in':'';
+    h+=`<path class="e e${x.ty}${dir}" stroke-width="${(1+Math.log2(x.w)*.8).toFixed(2)}"${dir?` marker-end="url(#${isO?'mo':'mi'})"`:''} d="${d}"/>`;
+    [x.a.i,x.b.i].forEach(i=>{if(!rowEdges.has(i))rowEdges.set(i,[]);rowEdges.get(i).push(pi);});pi++;}
+  const on=new Set();if(sel){on.add(sel.i);for(const x of agg.values()){if(x.a===sel&&st.dir!=='i')on.add(x.b.i);if(x.b===sel&&st.dir!=='o')on.add(x.a.i);}}
+  // 행
+  const row=r=>{const n=r.n,has=(n.kids||[]).length>0,fs=13*FS,NS=st.ns;
+    const tx=ind(r)+r.d*18+14,room=r.side==='T'?TX-tx-10:r.side==='L'?MR-tx-8:W-tx-10;
+    const cls=`r${on.has(n.i)?' on':''}${sel===n?' me':''}`,w=r.d===0||n.t==='c'||n.t==='g'?'hd':n.t==='l'?'md':'';
+    let label=n.lb;if(n.t==='l')label=`[${n.ls}] ${n.id}`;const shown=n.t==='h'?`${n.k} ${n.sn}`:label;
+    let s='';
+    if(has&&!F)s+=`<g class="cr" data-c="${n.i}"><rect x="${tx-17}" y="${r.y-9}" width="16" height="18" fill="transparent"/><text x="${tx-14}" y="${r.y+4}" style="font-size:${12*FS}px">${collapsed.has(n.i)?'▸':'▾'}</text></g>`;
+    const body=r.lines?r.lines.map((t,j)=>`<tspan x="${tx}" ${j?`dy="${LH}"`:''}>${esc(t)}</tspan>`).join(''):esc(trunc(shown,room,n.t==='h'?12.5*FS:fs,!!w));
+    s+=`<g class="${cls}" data-i="${n.i}"><title>${esc(label)}</title><text class="${w}" x="${tx}" y="${r.y+4.5*FS}" style="font-size:${n.t==='h'?12.5*FS:fs}px">${body}</text>`;
+    const dx=r.dx;
+    if(n.t==='a'){s+=`<circle class="n" cx="${dx}" cy="${r.y}" r="${((2.6+Math.sqrt(n.ii/28)*5)*NS).toFixed(1)}" fill="${fcColor(n)}"/>`;if(hasR&&n.nd+n.nr>0)s+=`<circle class="n" cx="${MR}" cy="${r.y}" r="${2.6*NS}" fill="var(--sub)"/>`;}
+    else if(n.t==='p')s+=`<circle class="n" cx="${dx}" cy="${r.y}" r="${((2.6+Math.sqrt(n.tc/4)*2.6)*NS).toFixed(1)}" fill="var(--acc)"/>`;
+    else if(n.t==='h'){const P=N[n.par];s+=`<circle class="n" cx="${dx}" cy="${r.y}" r="${2.4*NS}" fill="${P.t==='a'?fcColor(P):P.t==='p'?'var(--acc)':'var(--sub)'}"/>`;}
+    else if(n.t==='s'){const q=(3+Math.sqrt((n.cb||0)/6)*3)*NS;s+=`<path class="n" d="M${dx},${r.y-q}L${dx+q},${r.y}L${dx},${r.y+q}L${dx-q},${r.y}Z" fill="var(--sub)"/>`;}
+    else if(n.i>=0)s+=`<rect class="n" x="${dx-4*NS}" y="${r.y-4*NS}" width="${8*NS}" height="${8*NS}" rx="1.5" fill="${n.t==='d'?'var(--mut)':n.t==='u'||n.t==='g'?'var(--sub)':'var(--law)'}"/>`;
+    return s+'</g>';};
+  [...T,...L,...R].forEach(r=>h+=row(r));
+  g.innerHTML=h;g.classList.toggle('sel',!!sel);
+  drawH.pos=pos;drawH.paths=g.querySelectorAll('path.e');drawH.ML=ML;
+}
+function zlabel(){const v=st.view==='h'?(drawH.z||1):zk;$('#zv').textContent=(st.view==='h'&&st.hz==null?'맞춤 ':'')+Math.round(v*100)+'%';}
+function hzoom(f){const b=$('#hbox'),cy=(b.scrollTop+b.clientHeight/2)/b.scrollHeight,cx=(b.scrollLeft+b.clientWidth/2)/b.scrollWidth;
+  st.hz=f===null?null:Math.max(.35,Math.min(3,(drawH.z||1)*f));drawH();b.scrollTop=cy*b.scrollHeight-b.clientHeight/2;b.scrollLeft=cx*b.scrollWidth-b.clientWidth/2;}
+function zoomBy(f){if(st.view==='h')hzoom(f);else{f===null?d3.select('#ns').call(zoom.transform,d3.zoomIdentity):d3.select('#ns').call(zoom.scaleBy,f);zlabel();}}
+$('#zi').onclick=()=>zoomBy(1.25);$('#zo').onclick=()=>zoomBy(.8);$('#zv').onclick=()=>zoomBy(null);
+$('#hbox').addEventListener('wheel',ev=>{if(!(ev.ctrlKey||ev.metaKey))return;ev.preventDefault();hzoom(ev.deltaY<0?1.1:.9);},{passive:false});
+function setWide(on){document.body.classList.toggle('wide',on);$('#wd').setAttribute('aria-pressed',on);$('#wd').textContent=on?'✕ 닫기':'⤢ 넓게';}
+$('#wd').onclick=()=>setWide(!document.body.classList.contains('wide'));
+$('#pt').onclick=()=>{const off=document.body.classList.toggle('nopanel');$('#pt').setAttribute('aria-pressed',!off);};
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&document.body.classList.contains('wide'))setWide(false);
+  if((ev.key==='+'||ev.key==='=')&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();zoomBy(1.25);}if(ev.key==='-'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();zoomBy(.8);}if(ev.key==='0'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();zoomBy(null);}});
+function setFocus(f){st.focus=f;$('#fo').setAttribute('aria-pressed',f);$('#fa').setAttribute('aria-pressed',!f);resetZoom();draw();scrollToSel();}
+function resetZoom(){if(st.view==='n')d3.select('#ns').call(zoom.transform,d3.zoomIdentity);}
+function setDir(d){st.dir=d;['b','o','i'].forEach(k=>$('#d-'+k).setAttribute('aria-pressed',k===d));draw();scrollToSel();}
+$('#u-l').onclick=()=>setUnit('l');$('#u-p').onclick=()=>setUnit('p');
+$('#d-b').onclick=()=>setDir('b');$('#d-o').onclick=()=>setDir('o');$('#d-i').onclick=()=>setDir('i');
+$('#alllab').onchange=e=>{st.allLab=e.target.checked;draw();};
+$('#fsz').addEventListener('input',e=>{st.fs=+e.target.value;$('#fszv').textContent=st.fs.toFixed(2).replace(/0$/,'')+'×';draw();});
+$('#nsz').addEventListener('input',e=>{st.ns=+e.target.value;$('#nszv').textContent=st.ns.toFixed(1)+'×';draw();});
+$('#sp').addEventListener('input',e=>{st.sp=+e.target.value;$('#spv').textContent=st.sp.toFixed(1)+'×';draw();});
+$('#fo').onclick=()=>setFocus(true);$('#fa').onclick=()=>setFocus(false);
+$('#hg').addEventListener('click',ev=>{
+  const c=ev.target.closest('[data-c]');if(c){const i=+c.dataset.c;collapsed.has(i)?collapsed.delete(i):collapsed.add(i);setFold(null);drawH();return;}
+  const r=ev.target.closest('[data-i]');const n=r?N[+r.dataset.i]:null;select(n&&n===st.sel?null:n);});
+$('#hg').addEventListener('pointerover',ev=>{const r=ev.target.closest('[data-i]');if(!r)return;(rowEdges.get(+r.dataset.i)||[]).forEach(k=>drawH.paths[k]?.classList.add('hot'));});
+$('#hg').addEventListener('pointerout',ev=>{const r=ev.target.closest('[data-i]');if(!r)return;const s=st.sel?.i;(rowEdges.get(+r.dataset.i)||[]).forEach(k=>{const p=drawH.paths[k];if(p&&!(s!==undefined&&(rowEdges.get(s)||[]).includes(k)))p.classList.remove('hot');});});
+function setFold(mode){$('#f-h').setAttribute('aria-pressed',mode==='h');$('#f-all').setAttribute('aria-pressed',mode==='all');$('#f-mid').setAttribute('aria-pressed',mode==='mid');if(mode)st.fold=mode==='h'?'h':mode==='all'?'j':'c';}
+const joSet=()=>N.filter(n=>'aps'.includes(n.t)&&n.kids.length).map(n=>n.i);
+$('#f-h').onclick=()=>{collapsed.clear();setFold('h');drawH();scrollToSel();};
+$('#f-all').onclick=()=>{collapsed=new Set(joSet());setFold('all');drawH();scrollToSel();};
+$('#f-mid').onclick=()=>{collapsed=new Set(N.filter(n=>n.t==='c'||n.t==='l'||n.t==='g').map(n=>n.i).concat(joSet()));setFold('mid');drawH();scrollToSel();};
+function scrollToSel(){if(st.view!=='h'||!st.sel||!drawH.pos)return;const b=$('#hbox'),z=drawH.z||1,vis=new Set(drawH.pos.keys()),n=rep(st.sel,vis),r=n&&drawH.pos.get(n.i);if(!r)return;const top=Math.max(0,r.y*z-(st.focus?140:b.clientHeight*.35));b.scrollTo({top,left:r.side==='R'?b.scrollWidth:r.side==='L'?Math.max(0,drawH.ML*z-b.clientWidth*.45):0});}
+
+/* ---------- 네트워크 ---------- */
+const NET=n=>n.t==='a'||n.t==='l'||((n.t==='d'||n.t==='s')&&st.d)||(st.unit==='p'&&n.t==='p');
+const LKEY=()=>st.unit+(st.d?'d':'');
+function layoutForce(){
+  const nodes=N.filter(NET),r0=n=>4+Math.sqrt((n.pr||0)/(MAX.pr||.06))*14,u=LKEY();
+  nodes.forEach(n=>{delete n.x;delete n.y;delete n.vx;delete n.vy;});
+  const ns=new Set(nodes),links=EN.filter(e=>ns.has(e.s)&&ns.has(e.t)).map(e=>({source:e.s,target:e.t,ty:e.ty,sub:e.t.t==='s'}));
+  const sim=d3.forceSimulation(nodes).force('link',d3.forceLink(links).distance(l=>l.ty==='i'?34:l.ty==='h'?16:l.ty==='e'?(u[0]==='p'?40:52):l.sub?24:110).strength(l=>l.ty==='i'?.35:l.ty==='h'?.7:l.ty==='e'?.25:l.sub?.35:.01))
+    .force('charge',d3.forceManyBody().strength(-46).distanceMax(320)).force('x',d3.forceX(0).strength(.07)).force('y',d3.forceY(0).strength(.09))
+    .force('col',d3.forceCollide(n=>r0(n)+2)).stop();
+  for(let k=0;k<450;k++)sim.tick();
+  const core=nodes.filter(n=>n.st!=='삭제');const [x0,x1]=d3.extent(core,n=>n.x),[y0,y1]=d3.extent(core,n=>n.y);
+  nodes.forEach(n=>{n['u_'+u]=n.u=Math.max(0,Math.min(1,(n.x-x0)/(x1-x0)));n['v_'+u]=n.v=Math.max(0,Math.min(1,(n.y-y0)/(y1-y0)));});
+  AR[u]=layoutForce.ar=(x1-x0)/(y1-y0);
+}
+function applyUnit(){const u=st.unit,K=LKEY();EN=u==='l'?EL:EP;
+  N.forEach(n=>{n.nout=n['nout_'+u];n.ninn=n['ninn_'+u];n.u=n['u_'+K];n.v=n['v_'+K];
+    n.pr=u==='l'?n.pr1:n.pr2;n.bc=u==='l'?n.bc1:n.bc2;n.cm=u==='l'?n.cm1:n.cm2;});
+  const ns=N.filter(NET),mx=f=>Math.max(1e-9,...ns.map(f).filter(x=>x>=0));
+  MAX={pr:mx(n=>n.pr||0),bc:mx(n=>n.bc||0),cb:mx(n=>n.t!=='a'?n.cb||0:0),ii:mx(n=>n.ii||0),ol:mx(n=>n.ol||0)};
+  const cc={};ns.forEach(n=>{if(n.t!=='d'&&n.cm)cc[n.cm]=(cc[n.cm]||0)+1});
+  CM=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,7).map(x=>+x[0]);
+  if(AR[K])layoutForce.ar=AR[K];else if(N.length&&typeof d3!=='undefined'){layoutForce();}}
+function setUnit(u){st.unit=u;$('#u-l').setAttribute('aria-pressed',u==='l');$('#u-p').setAttribute('aria-pressed',u==='p');applyUnit();resetZoom();legend();draw();}
+const vis=n=>NET(n)&&visN(n)&&!((n.t==='l'||n.t==='p')&&!st.e);
+const evis=e=>st[e.ty]&&vis(e.s)&&vis(e.t);
+function sval(n){if(st.sz==='pr')return (n.pr||0)/MAX.pr;if(st.sz==='bc')return (n.bc||0)/MAX.bc;if(n.t!=='a')return (n.cb||0)/MAX.cb;return st.sz==='ii'?n.ii/MAX.ii:n.ol/MAX.ol;}
+const rad=n=>((n.t==='d'?5:n.t==='p'||n.t==='s'?2.4:3.2)+Math.sqrt(Math.max(0,sval(n)||0))*15)*st.ns;
+function color(n){
+  if(n.st==='삭제')return'var(--faint)';
+  if(st.col==='fc')return n.t==='a'?fcColor(n):n.t==='l'?'var(--law)':n.t==='p'?'var(--acc)':n.t==='s'?'var(--sub)':'var(--mut)';
+  if(st.col==='cm'){const k=CM.indexOf(n.cm);return k<0?'var(--faint)':`var(--c${k+1})`;}
+  if(n.t!=='l'&&n.t!=='p')return'var(--faint)';const k=MI.findIndex(m=>m[0]===n.mi);return k>=0&&k<7?`var(--c${k+1})`:'var(--mut)';
+}
+const nlab=n=>n.t==='a'?n.lb:n.t==='l'?`[${n.ls}]`:n.lb;
+const dOK=(e,n)=>(e.s===n&&st.dir!=='i')||(e.t===n&&st.dir!=='o');
+function nb(n){const s=new Set([n]);n.nout.concat(n.ninn).forEach(e=>{if(evis(e)&&dOK(e,n)){s.add(e.s);s.add(e.t);}});return s;}
+const ordN=(a,b)=>(a.t===b.t?0:a.t==='a'?-1:b.t==='a'?1:a.t==='l'?-1:1)||(a.sk||0)-(b.sk||0)||(b.tc||0)-(a.tc||0);
+function drawN(){
+  const svg=$('#ns'),vp=$('#vp'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  let sel=st.sel;if(sel&&sel.t==='h')sel=N[sel.par];if(sel&&sel.t==='p'&&st.unit==='l')sel=N[sel.par];if(sel&&!vis(sel))sel=null;const S=sel?nb(sel):null,F=!!(S&&st.focus);
+  const cx=W/2,cy=H/2;
+  if(!F){const p=36,aw=W-2*p,ah=H-2*p,s=Math.min(aw,ah*layoutForce.ar),w=s,hh=s/layoutForce.ar;
+    N.filter(NET).forEach(n=>{const x=p+(aw-w)/2+n.u*w,y=p+(ah-hh)/2+n.v*hh;n.px=cx+(x-cx)*st.sp;n.py=cy+(y-cy)*st.sp;});}
+  else{
+    const outs=[],ins=[],both=[];
+    for(const n of S){if(n===sel)continue;
+      const o=st.dir!=='i'&&sel.nout.some(e=>e.t===n&&evis(e)),i=st.dir!=='o'&&sel.ninn.some(e=>e.s===n&&evis(e));
+      (o&&i?both:o?outs:ins).push(n);}
+    [outs,ins,both].forEach(a=>a.sort(ordN));
+    const right=both.concat(outs),left=ins;
+    const fs=12.5*st.fs,lh=15*st.fs,maxW=Math.max(140,Math.min(320,W*.24))*Math.sqrt(st.fs);
+    S.forEach(n=>{n.lab=wrapT(n===sel?n.lb:rowText(n),n===sel?Math.max(220,maxW*1.4):maxW,n===sel?14*st.fs:fs,n===sel);});
+    const col=(list,side)=>{const k=list.length;if(!k)return;
+      const hs=list.map(n=>Math.max(n.lab.length*lh,2*rad(n))+8*st.sp),tot=hs.reduce((a,b)=>a+b,0),Ry0=Math.max(H*.42*Math.min(st.sp,1.4),tot/2);
+      const Rx=Math.max(110,Math.min(W*.3,W/2-maxW-30))*st.sp;let y=cy-Math.max(tot,2*Ry0*(k>1?1:0))/2;const stretch=k>1?Math.max(0,(2*Ry0-tot)/(k-1)):0;
+      list.forEach((n,j)=>{const yy=k===1?cy:y+hs[j]/2;y+=hs[j]+stretch;const f=Math.max(-1,Math.min(1,(yy-cy)/Ry0));n.py=yy;n.px=cx+side*Rx*(.55+.45*Math.sqrt(Math.max(0,1-f*f)));});};
+    col(right,1);col(left,-1);
+    sel.px=cx;sel.py=cy;
+  }
+  let h='';
+  for(const e of EN){if(!evis(e))continue;
+    const inc=sel&&(e.s===sel||e.t===sel)&&dOK(e,sel);if(F&&!inc)continue;
+    const hot=inc?(e.ty==='h'?' hot':e.s===sel?' hot out':' hot in'):'';
+    let x2=e.t.px,y2=e.t.py,mk='';
+    if(F){const dx=e.t.px-e.s.px,dy=e.t.py-e.s.py,L=Math.hypot(dx,dy)||1,r=rad(e.t)+3;x2=e.t.px-dx/L*r;y2=e.t.py-dy/L*r;mk=e.ty==='h'?'':` marker-end="url(#${e.s===sel?'no':'ni'})"`;}
+    h+=`<path class="e e${e.ty}${hot}"${mk} d="M${e.s.px},${e.s.py}L${x2},${y2}"/>`;}
+  const shown=(F?[...S]:N.filter(vis)).sort((a,b)=>rad(a)-rad(b));
+  for(const n of shown){const r=rad(n),c=color(n),cl=`n${S&&S.has(n)?' on':''}${n===sel?' me':''}`;
+    if(n.t==='a'||n.t==='p')h+=`<circle class="${cl}" data-i="${n.i}" cx="${n.px}" cy="${n.py}" r="${r}" fill="${c}"/>`;
+    else if(n.t==='l')h+=`<rect class="${cl}" data-i="${n.i}" x="${n.px-r}" y="${n.py-r}" width="${2*r}" height="${2*r}" rx="2" fill="${c}"/>`;
+    else h+=`<path class="${cl}" data-i="${n.i}" d="M${n.px},${n.py-r*1.3}L${n.px+r*1.3},${n.py}L${n.px},${n.py+r*1.3}L${n.px-r*1.3},${n.py}Z" fill="${c}"/>`;}
+  if(F){const lh=15*st.fs;for(const n of shown){const r=rad(n),left=n.px<cx-2,me=n===sel,fs=(me?14:12.5)*st.fs,ls=n.lab||[nlab(n)];
+      const x=me?n.px:left?n.px-r-4:n.px+r+4,y=me?n.py-r-8-(ls.length-1)*lh:n.py+4-(ls.length-1)*lh/2,anc=me?'middle':left?'end':'start';
+      h+=`<text x="${x}" y="${y}" font-size="${fs}" font-weight="${me?700:400}" text-anchor="${anc}">${ls.map((t,j)=>`<tspan x="${x}"${j?` dy="${lh}"`:''}>${esc(t)}</tspan>`).join('')}</text>`;}}
+  else{
+    const all=st.allLab||!!S;
+    let L=S?[...S].sort((a,b)=>(b===sel)-(a===sel)||rad(b)-rad(a)):st.allLab?[...shown].sort((a,b)=>rad(b)-rad(a)):[...shown].sort((a,b)=>rad(b)-rad(a)).slice(0,16);
+    const bx=[],hit=b=>bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
+    mctx.font=`400 ${12.5*st.fs}px "Noto Sans KR", sans-serif`;
+    for(const n of L){const r=rad(n),fs=(n===sel?14:12.5)*st.fs,t=n===sel?n.lb:nlab(n),tw=mctx.measureText(t).width*(n===sel?1.15:1)*(fs/(12.5*st.fs)),cx0=sel?sel.px:W/2;
+      // 오른쪽·왼쪽·위·아래 순으로 빈 자리를 찾고, 다 막히면 바깥쪽에 그대로 둔다
+      const pref=n.px>=cx0?['r','l','u','d']:['l','r','u','d'];let pick=null;
+      for(const sd of pref){const b=sd==='r'?[n.px+r+2,n.py-fs*.8,n.px+r+4+tw,n.py+fs*.4]:sd==='l'?[n.px-r-4-tw,n.py-fs*.8,n.px-r-2,n.py+fs*.4]:sd==='u'?[n.px-tw/2,n.py-r-fs*1.3,n.px+tw/2,n.py-r-2]:[n.px-tw/2,n.py+r+2,n.px+tw/2,n.py+r+fs*1.2];
+        if(!hit(b)){pick=[sd,b];break;}}
+      let dy=0,lead=false;
+      if(!pick){if(!all)continue;const sd=pref[0],gx=r+18;
+        for(let k=1;k<=14&&!pick;k++)for(const sg of [1,-1]){const d=sg*k*fs*1.15,b=sd==='r'?[n.px+gx,n.py+d-fs*.8,n.px+gx+2+tw,n.py+d+fs*.4]:[n.px-gx-2-tw,n.py+d-fs*.8,n.px-gx,n.py+d+fs*.4];if(!hit(b)){pick=[sd,b];dy=d;lead=true;break;}}
+        if(!pick){const d=0,b=sd==='r'?[n.px+gx,n.py-fs*.8,n.px+gx+2+tw,n.py+fs*.4]:[n.px-gx-2-tw,n.py-fs*.8,n.px-gx,n.py+fs*.4];pick=[sd,b];lead=true;}}
+      bx.push(pick[1]);const [sd,b]=pick;
+      let x=sd==='r'?n.px+r+3:sd==='l'?n.px-r-3:n.px,y=sd==='u'?n.py-r-5:sd==='d'?n.py+r+fs:n.py+4;const anc=sd==='r'?'start':sd==='l'?'end':'middle';
+      if(lead){const gx=r+18;x=sd==='r'?n.px+gx+2:n.px-gx-2;y=n.py+dy+4;h+=`<path class="ld" d="M${n.px+(sd==='r'?r:-r)},${n.py}L${sd==='r'?n.px+gx:n.px-gx},${n.py+dy}"/>`;}
+      h+=`<text x="${x}" y="${y}" font-size="${fs}" font-weight="${n===sel?700:400}" text-anchor="${anc}">${esc(t)}</text>`;}}
+  vp.innerHTML=h;vp.classList.toggle('sel',!!sel&&!F);
+  if(zk!==1)vp.querySelectorAll('text').forEach(t=>t.style.fontSize=((t.getAttribute('font-size')||12.5)/zk)+'px');
+}
+const zoom=d3.zoom().scaleExtent([.6,8]).on('zoom',ev=>{$('#vp').setAttribute('transform',ev.transform);zk=ev.transform.k;zlabel();$('#vp').querySelectorAll('text').forEach(t=>t.style.fontSize=((+t.getAttribute('font-size')||12.5)/zk)+'px');});
+d3.select('#ns').call(zoom).on('dblclick.zoom',null);
+$('#ns').addEventListener('click',ev=>{const i=ev.target.dataset?.i;select(i===undefined?null:N[+i],false);});
+
+/* ---------- 공통 ---------- */
+function draw(){st.view==='h'?drawH():drawN();}
+const ro=new ResizeObserver(()=>draw());ro.observe(fig);
+fig.addEventListener('pointermove',ev=>{
+  const el=ev.target.closest?.('[data-i]');if(!el){tip.style.display='none';return;}
+  const n=N[+el.dataset.i],b=fig.getBoundingClientRect();
+  let t=n.t==='a'?`<b>${esc(n.lb)}</b><br>${esc(n.fc)} · 피인용 ${n.ii} · 연계 타법 ${n.ol}`:n.t==='p'?`<b>${esc(n.lb)}</b><br>건축법 조문 ${n.cb}곳에서 ${n.tc}회 인용`:
+    n.t==='l'?`<b>「${esc(n.id)}」</b><br>${esc(n.mi)} · 건축법 조문 ${n.cb}곳에서 ${n.tc}회`:n.t==='m'?`<b>${esc(n.lb)}</b><br>인용 ${n.tc}회`:`<b>${esc(n.lb)}</b>`;
+  tip.innerHTML=t;tip.style.display='block';
+  tip.style.left=Math.min(ev.clientX-b.left+14,b.width-310)+'px';tip.style.top=Math.min(ev.clientY-b.top+14,b.height-70)+'px';
+});
+fig.addEventListener('pointerleave',()=>tip.style.display='none');
+
+const paraText=h=>{const t=TX[N[h.par].id]||'',L=t.split('\n');let on=false,o=[];for(const l of L){const c=l[0];if(/[\u2460-\u2473\u3251-\u325f]/.test(c)){if(on)break;on=c===h.k;}if(on)o.push(l);}return o.join('\n');};
+const txt=n=>{if(TX===null)return '<p class="sub">원문 불러오는 중…</p>';const t=n.t==='h'?paraText(n):TX[n.id];if(!t)return '<p class="sub">원문을 찾지 못했습니다.</p>';
+  return `<details class="txt" open><summary>${n.t==='h'?'항':n.t==='p'?'조항':'조문'} 원문 <span class="sub" style="font:400 13px 'Noto Sans KR'">밑줄 조항을 누르면 이동</span></summary><div>${linkify(t,n)}</div></details>`;};
+function linkify(t,self){
+  const selfJo=self.t==='h'?N[self.par]:self,selfLaw=selfJo.t==='a'?'건축법':selfJo.t==='s'?selfJo.ls:N[selfJo.par].id;
+  const re=/「([^」]+)」|(?<![가-힣])(법|영)\s?(?=제\d)|같은\s?법(?!\s?시행)|제\d+조(?:의\d+)?(?:제\d+항)?|(?<!조)제\d+항/g,CH=/^(?:\s|,|ㆍ|제\d+항|제\d+호(?:의\d+)?|[가-하]목|부터|까지|및|와|과|또는|이나|의)*$/;
+  let out='',last=0,ctx=null,lastLaw=null,lastJo=null,m;
+  while((m=re.exec(t))){
+    const between=t.slice(last,m.index);out+=esc(between);
+    if(m[1]!==undefined){const nm=m[1].replace(/\s+/g,' ');lastLaw=ctx=nm;const ln=byId.get(nm);
+      out+=ln&&ln!==self?`<a href="#" class="ref law" data-i="${ln.i}">「${esc(m[1])}」</a>`:`<mark>「${esc(m[1])}」</mark>`;}
+    else if(m[2]){ctx=m[2]==='법'?'건축법':'건축법 시행령';out+=esc(m[0]);}
+    else if(m[0].startsWith('같은')){ctx=lastLaw;out+=esc(m[0]);}
+    else if(!m[0].includes('조')){const bj=(/같은\s?조\s*$/.test(between)||CH.test(between))&&lastJo?lastJo:selfJo.id;const tg=byId.get(bj+m[0]);out+=tg&&tg!==self?`<a href="#" class="ref" data-i="${tg.i}" title="${esc(tg.lb)}">${m[0]}</a>`:esc(m[0]);}
+    else{if(ctx&&!CH.test(between))ctx=null;
+      const law=ctx||selfLaw,tg=byId.get(law+' '+m[0])||byId.get(law+' '+m[0].replace(/제\d+항$/,''));lastJo=law+' '+m[0].replace(/제\d+항$/,'');
+      out+=tg&&tg!==self?`<a href="#" class="ref" data-i="${tg.i}" title="${esc(tg.lb)}">${m[0]}</a>`:esc(m[0]);}
+    last=re.lastIndex;}
+  return out+esc(t.slice(last));
+}
+const li=(n,extra)=>`<li data-i="${n.i}"><span>${esc(n.t==='l'?`[${n.ls}] ${n.id}`:n.lb)}</span><em>${extra??''}</em></li>`;
+const hangList=n=>{const ks=(n.kids||[]).filter(k=>k.t==='h');if(!ks.length)return '';
+  return `<h3>항별 연결 ${ks.length}</h3><ul class="ll">${ks.map(k=>`<li data-i="${k.i}"><span>${esc(k.k+' '+k.sn.slice(0,34))}${k.sn.length>34?'…':''}</span><em><span class="dir o">→</span>${k.hout.length} <span class="dir i">←</span>${k.hinn.length}</em></li>`).join('')}</ul>`;};
+const lawOf=x=>x.t==='h'?lawOf(N[x.par]):x.t==='a'?'건축법':x.t==='s'?x.ls:x.t==='p'?N[x.par].ls:x.t==='l'?x.ls:x.lb;
+const grp=(es,end)=>{const by=new Map();es.forEach(e=>{const x=e[end],k=lawOf(x);if(!by.has(k))by.set(k,[]);by.get(k).push(e);});
+  return [...by.entries()].map(([k,a])=>`<h4>[${esc(k)}] ${a.length}</h4><ul class="ll">${a.map(e=>li(e[end],e.w>1?'×'+e.w:'')).join('')}</ul>`).join('')||'<p class="sub">없음</p>';};
+function panel(){
+  const n=st.sel,p=$('#panel');
+  if(!n){p.innerHTML=`<h2>조문을 골라 보세요</h2><p class="sub">왼쪽 건축법 조문이나 오른쪽 타법 조항을 누르면 무엇을 인용하고 어디에서 인용되는지가 여기에 나옵니다.</p>`;return;}
+  if(n.t==='a'){
+    const outI=n.out.filter(e=>e.ty==='i').sort((a,b)=>a.t.sk-b.t.sk),inI=n.inn.filter(e=>e.ty==='i').sort((a,b)=>a.s.sk-b.s.sk);
+    const ex=n.out.filter(e=>e.ty==='p'||e.ty==='e'),by=new Map();
+    ex.forEach(e=>{const law=e.ty==='p'?N[e.t.par]:e.t;if(!by.has(law))by.set(law,[]);by.get(law).push(e);});
+    const laws=[...by.entries()].sort((a,b)=>b[1].reduce((s,e)=>s+e.w,0)-a[1].reduce((s,e)=>s+e.w,0));
+    p.innerHTML=`<h2>${esc(n.lb)}</h2><p class="sub">${esc(n.ch)} ${esc(n.chn)} · ${esc(n.fc)}${n.st==='삭제'?' · 삭제':''}</p>
+    <div class="kv"><div><b>${n.ii}</b><span>이 조문을 인용</span></div><div><b>${n.oi}</b><span>인용하는 조문</span></div><div><b>${n.ol}</b><span>연계 타법</span></div>
+    <div><b>${n.r_pr}</b><span>PageRank 순위</span></div><div><b>${n.r_bc}</b><span>매개 순위</span></div><div><b>${n.na}</b><span>개정 횟수</span></div></div>
+    ${txt(n)}${hangList(n)}<p class="sub">위임 — 대통령령 ${n.dp} · 국토교통부령 ${n.dm} · 조례 ${n.do}${n.dq?` · 의제 표현 ${n.dq}회`:''}${n.la?` · 최근 개정 ${esc(n.la)}`:''}</p>
+    <h3><span class="dir o">→</span> 인용하는 타법 조항 (${laws.length}개 법령)</h3>${laws.map(([law,es])=>`<h4 data-i="${law.i}" style="cursor:pointer">[${esc(law.ls)}] ${esc(law.id)}</h4><ul class="ll">${es.map(e=>e.ty==='p'?li(e.t,e.w>1?'×'+e.w:''):`<li data-i="${law.i}"><span>조항 특정 없이 법령 인용</span><em>${e.w>1?'×'+e.w:''}</em></li>`).join('')}</ul>`).join('')||'<p class="sub">없음</p>'}
+    ${(()=>{const dl=n.out.filter(e=>e.ty==='d'&&e.t.t==='s').sort((a,b)=>a.t.sk-b.t.sk),g=k=>dl.filter(e=>e.t.ls===k);
+      return `<h3><span class="dir o">→</span> 이 조문을 구체화하는 하위법령 조문 ${dl.length}</h3>`+(dl.length?['건축법 시행령','건축법 시행규칙'].map(k=>g(k).length?`<h4>[${k}] ${g(k).length}</h4><ul class="ll">${g(k).map(e=>li(e.t,e.w>1?'×'+e.w:'')).join('')}</ul>`:'').join(''):'<p class="sub">하위법령 조문 중 이 조문을 ‘법 제○조’로 부르는 곳이 없습니다.</p>');})()}
+    <h3><span class="dir o">→</span> 이 조문이 인용하는 건축법 조문 ${outI.length}</h3><ul class="ll">${outI.map(e=>li(e.t,e.w>1?'×'+e.w:'')).join('')||'<li><span>없음</span></li>'}</ul>
+    <h3><span class="dir i">←</span> 이 조문을 인용하는 건축법 조문 ${inI.length}</h3><ul class="ll">${inI.map(e=>li(e.s,e.w>1?'×'+e.w:'')).join('')||'<li><span>없음</span></li>'}</ul>`;
+  }else if(n.t==='h'){
+    const P=N[n.par],o=n.hout.filter(e=>st[e.ty]!==false),i=n.hinn;
+    p.innerHTML=`<h2>${esc(n.lb)}</h2><p class="sub">${esc(P.lb)}의 ${esc(n.k)} · 상위 조문 <a href="#" class="ref" data-i="${P.i}">조문 전체 보기</a></p>
+    <div class="kv"><div><b>${n.hout.length}</b><span>이 항이 부르는 곳</span></div><div><b>${n.hinn.length}</b><span>이 항을 부르는 곳</span></div><div><b>${(P.kids||[]).filter(k=>k.t==='h').length}</b><span>조 안의 항 수</span></div></div>
+    ${txt(n)}<h3><span class="dir o">→</span> 이 항이 부르는 곳 ${n.hout.length}</h3>${grp(n.hout,'t')}
+    <h3><span class="dir i">←</span> 이 항을 부르는 곳 ${n.hinn.length}</h3>${grp(n.hinn,'s')}
+    ${hangList(P).replace('항별 연결','같은 조의 다른 항')}`;
+  }else if(n.t==='s'){
+    const sk=(a,b)=>(a.t===b.t?0:a.t==='a'?-1:1)||a.sk-b.sk;
+    const up=n.inn.filter(e=>e.ty==='d').sort((a,b)=>sk(a.s,b.s)),dn=n.out.filter(e=>e.ty==='d').sort((a,b)=>a.t.sk-b.t.sk);
+    p.innerHTML=`<h2>${esc(n.lb)}</h2><p class="sub">${esc(n.k)}${n.pc?' · '+esc(n.pc):''}${n.st==='삭제'?' · 삭제':''}</p>
+    <div class="kv"><div><b>${up.length}</b><span>근거 상위 조문</span></div><div><b>${n.tc}</b><span>상위 조문 언급</span></div><div><b>${dn.length}</b><span>받는 시행규칙 조문</span></div></div>
+    ${txt(n)}${hangList(n)}<h3><span class="dir i">←</span> 근거가 되는 상위 조문 ${up.length}</h3><ul class="ll">${up.map(e=>li(e.s,e.w>1?'×'+e.w:'')).join('')||'<li><span>‘법/영 제○조’ 언급 없음</span></li>'}</ul>
+    ${n.ls==='건축법 시행령'?`<h3><span class="dir o">→</span> 이 조문을 받는 시행규칙 조문 ${dn.length}</h3><ul class="ll">${dn.map(e=>li(e.t,e.w>1?'×'+e.w:'')).join('')||'<li><span>없음</span></li>'}</ul>`:''}`;
+  }else if(n.t==='p'){
+    const law=N[n.par],by=n.inn.sort((a,b)=>a.s.sk-b.s.sk);
+    p.innerHTML=`<h2>${esc(n.lb)}</h2><p class="sub">「${esc(law.id)}」${n.pc?' · '+esc(n.pc):''} · ${esc(n.mi)}</p>
+    <div class="kv"><div><b>${n.cb}</b><span>인용 조문</span></div><div><b>${n.tc}</b><span>인용 횟수</span></div><div><b>${law.tc}</b><span>이 법 전체 인용</span></div><div><b>${n.r_pr2??'–'}</b><span>조항망 PageRank 순위</span></div><div><b>${n.r_bc2??'–'}</b><span>조항망 매개 순위</span></div><div><b>${n.cm2??'–'}</b><span>조항망 묶음</span></div></div>
+    ${n.nt?`<p class="note">${esc(n.nt)}</p>`:''}${txt(n)}${hangList(n)}<h3><span class="dir i">←</span> 이 조항을 인용하는 건축법 조문</h3><ul class="ll">${by.map(e=>li(e.s,e.w>1?'×'+e.w:'')).join('')}</ul>
+    <h3>같은 법에서 인용된 다른 조항</h3><ul class="ll">${law.kids.filter(k=>k!==n).map(k=>li(k,k.tc+'회')).join('')||'<li><span>없음</span></li>'}</ul>`;
+  }else if(n.t==='l'){
+    const direct=n.inn.sort((a,b)=>a.s.sk-b.s.sk);
+    p.innerHTML=`<h2>[${esc(n.ls)}] ${esc(n.id)}</h2><p class="sub">${esc(n.k)} · ${esc(n.mi)}</p>
+    <div class="kv"><div><b>${n.cb}</b><span>인용 조문</span></div><div><b>${n.tc}</b><span>총 인용 횟수</span></div><div><b>${n.kids.length}</b><span>인용된 조항</span></div></div>
+    ${n.nt?`<p class="note">${esc(n.nt)}</p>`:''}<h3>인용된 조항</h3><ul class="ll">${n.kids.map(k=>li(k,k.tc+'회')).join('')||'<li><span>조항 특정 없음</span></li>'}</ul>
+    ${direct.length?`<h3>조항 없이 법령을 부르는 건축법 조문</h3><ul class="ll">${direct.map(e=>li(e.s)).join('')}</ul>`:''}`;
+  }else{
+    const kids=n.kids.filter(visN);
+    const tot=n.t==='m'?`<div class="kv"><div><b>${kids.length}</b><span>법령</span></div><div><b>${n.tc}</b><span>인용 횟수</span></div><div><b>${n.cb}</b><span>인용한 조문</span></div></div>`:'';
+    p.innerHTML=`<h2>${esc(n.lb)}</h2>${tot}<h3>하위 항목 ${kids.length}</h3><ul class="ll">${kids.map(k=>li(k,k.t==='l'?k.tc+'회':k.t==='a'?'피인용 '+k.ii:'')).join('')}</ul>`;
+  }
+}
+$('#panel').addEventListener('click',ev=>{const el=ev.target.closest('[data-i]');if(!el)return;ev.preventDefault();select(N[+el.dataset.i]);if(el.classList.contains('ref'))$('#panel').scrollTop=0;});
+
+function select(n,scroll=true){
+  if(n){if(n.st==='삭제'&&n.t==='a'&&!st.x)$('#e-x').checked=st.x=true;
+    if('dsug'.includes(n.t)&&!st.d){$('#e-d').checked=st.d=true;applyUnit();legend();}
+    if(st.view==='h'){let x=n.par>=0?N[n.par]:null;while(x){collapsed.delete(x.i);x=x.par>=0?N[x.par]:null;}}}
+  if(!goingBack&&n!==st.sel&&(st.sel||hist.length)){hist.push(st.sel);if(hist.length>200)hist.shift();}
+  $('#back').disabled=!hist.length;
+  st.sel=n;panel();draw();if(scroll)scrollToSel();
+}
+function back(){if(!hist.length)return;goingBack=true;select(hist.pop());goingBack=false;$('#back').disabled=!hist.length;}
+$('#back').onclick=back;
+document.addEventListener('keydown',ev=>{
+  if(!(ev.ctrlKey||ev.metaKey)||ev.key.toLowerCase()!=='c'||ev.shiftKey||ev.altKey)return;
+  const tag=document.activeElement?.tagName;if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+  if(String(window.getSelection?.()||'').length)return;
+  ev.preventDefault();back();});
+
+function legend(){
+  let items;
+  if(st.view==='h'){items=FC.map((f,i)=>[`var(--c${i+1})`,f]).concat([['var(--acc)','타법 조항'],['var(--law)','장·법령·부처','sq']]).concat(st.d?[['var(--sub)','하위법령 조문 ◆','sq']]:[]);}
+  else if(st.col==='fc')items=FC.map((f,i)=>[`var(--c${i+1})`,f]).concat([['var(--law)','타법령','sq']]).concat(st.unit==='p'?[['var(--acc)','타법 조항']]:[]).concat(st.d?[['var(--sub)','하위법령 조문 ◆','sq']]:[]);
+  else if(st.col==='cm')items=CM.map((c,i)=>{const lead=N.filter(n=>n.cm===c&&NET(n)).sort((a,b)=>b.pr-a.pr)[0];return[`var(--c${i+1})`,`묶음 ${i+1} (${nlab(lead)} 중심)`];}).concat([['var(--faint)','기타 묶음']]);
+  else items=MI.slice(0,7).map((m,i)=>[`var(--c${i+1})`,m[0],'sq']).concat([['var(--mut)','기타 부처','sq'],['var(--faint)','건축법 조문']]);
+  $('#legend').innerHTML=items.map(([c,t,k])=>`<span><i class="${k||''}" style="background:${c}"></i>${esc(t)}</span>`).join('')+
+   `<span><i class="ln" style="border-color:var(--ei)"></i>조문 간 인용</span><span><i class="ln" style="border-color:var(--acc)"></i>타법 인용</span>`+
+   (st.d?`<span><i class="ln" style="border-top-style:dashed;border-color:var(--sub)"></i>위임(상위→하위법령)</span>`:'')+(st.view==='n'&&st.unit==='p'?`<span><i class="ln" style="border-top-style:dotted;border-color:var(--law)"></i>조항–소속 법령</span>`:'')+
+   `<span><b class="dir o">→</b> 선택 항목이 인용(나감)</span><span><b class="dir i">←</b> 선택 항목을 인용(들어옴)</span>`+
+   (st.view==='h'?`<span>점 크기 = 피인용 수 · 선 굵기 = 인용 횟수 · 같은 항목을 다시 누르면 전체로 돌아감</span>`:`<span>● 조문 ■ 타법 · 크기 = ${esc($('#sz').selectedOptions[0].text)} · 끌어서 이동, 휠·핀치로 확대</span>`);
+}
+function stats(){
+  const live=N.filter(n=>n.t==='a'&&n.st!=='삭제').length,c=t=>E.filter(e=>e.ty===t).length;
+  $('#stats').innerHTML=[[live,'현행 조문 (삭제 13 별도)'],[c('i'),'조문 간 인용 연결'],[N.filter(n=>n.t==='l').length,'인용된 타법'],[N.filter(n=>n.t==='p').length,'인용된 타법 조항'],[N.filter(n=>n.t==='s'&&n.st!=='삭제').length,`하위법령 조문 (시행령 ${N.filter(n=>n.t==='s'&&n.ls==='건축법 시행령'&&n.st!=='삭제').length} · 시행규칙 ${N.filter(n=>n.t==='s'&&n.ls==='건축법 시행규칙'&&n.st!=='삭제').length})`]]
+    .map(([v,t])=>`<div><b>${v}</b><span>${t}</span></div>`).join('');
+}
+function ranks(){
+  const A=N.filter(n=>n.t==='a'),P=N.filter(n=>n.t==='p');
+  const blk=(t,arr,val,cls,fmt=v=>v)=>{const mx=val(arr[0]);return `<div><h2>${t}</h2>${arr.map(n=>`<button class="row" data-i="${n.i}"><span>${esc(n.lb)}</span><span><div class="bar ${cls}" style="width:${(val(n)/mx*100).toFixed(1)}%"></div></span><em>${fmt(val(n))}</em></button>`).join('')}</div>`;};
+  const tI=[...A].sort((a,b)=>b.ii-a.ii).slice(0,10),tO=[...A].sort((a,b)=>b.ol-a.ol).slice(0,10),tP=[...P].sort((a,b)=>b.tc-a.tc||b.cb-a.cb).slice(0,10);
+  const mins=N.filter(n=>n.t==='m').slice(0,10);
+  $('#ranks').innerHTML=blk('가장 많이 인용되는 건축법 조문',tI,n=>n.ii,'')+blk('다른 법과 가장 많이 엮인 조문 (연계 법령 수)',tO,n=>n.ol,'l')+
+    blk('건축법이 가장 자주 부르는 타법 조항',tP,n=>n.tc,'l')+blk('소관부처별 타법 인용 횟수',mins,n=>n.tc,'m')+
+    blk('조항 단위 망에서 PageRank가 높은 타법 조항 (×1000)',[...P].sort((a,b)=>(b.pr2||0)-(a.pr2||0)).slice(0,10),n=>n.pr2||0,'l',v=>(v*1000).toFixed(1))+
+    blk('조항 단위 망에서 매개 중심성이 높은 타법 조항 (×1000)',[...P].sort((a,b)=>(b.bc2||0)-(a.bc2||0)).slice(0,10),n=>n.bc2||0,'l',v=>(v*1000).toFixed(1))+
+    blk('하위법령 조문이 가장 많이 받쳐 주는 건축법 조문',[...A].sort((a,b)=>(b.nd+b.nr)-(a.nd+a.nr)).slice(0,10),n=>n.nd+n.nr,'s')+
+    blk('상위 조문을 가장 많이 근거로 삼는 하위법령 조문',N.filter(n=>n.t==='s').sort((a,b)=>b.cb-a.cb).slice(0,10),n=>n.cb,'s');
+}
+$('#ranks').addEventListener('click',ev=>{const el=ev.target.closest('[data-i]');if(!el)return;select(N[+el.dataset.i]);fig.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});});
+
+function setView(v){st.view=v;$('#v-h').setAttribute('aria-pressed',v==='h');$('#v-n').setAttribute('aria-pressed',v==='n');
+  $('#hbox').hidden=v!=='h';$('#ns').toggleAttribute('hidden',v!=='n');document.querySelectorAll('.only-h').forEach(e=>e.hidden=v!=='h');document.querySelectorAll('.only-n').forEach(e=>e.hidden=v!=='n');
+  legend();draw();zlabel();if(v==='h')scrollToSel();}
+$('#v-h').onclick=()=>setView('h');$('#v-n').onclick=()=>setView('n');
+$('#col').onchange=e=>{st.col=e.target.value;legend();draw();};
+$('#sz').onchange=e=>{st.sz=e.target.value;legend();draw();};
+[['e-i','i'],['e-e','e'],['e-d','d'],['e-x','x']].forEach(([id,k])=>$('#'+id).onchange=e=>{st[k]=e.target.checked;if(k==='d'){applyUnit();resetZoom();}legend();panel();draw();});
+$('#q').addEventListener('change',e=>{const q=e.target.value.trim();if(!q)return;
+  const cand=N.filter(n=>'aclpmsuh'.includes(n.t));
+  const n=cand.find(n=>n.lb===q||`[${n.ls}] ${n.id}`===q)||cand.find(n=>n.lb.includes(q)||n.id.includes(q));if(n)select(n);});
+
+// ---------- 데스크톱 앱 ----------
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#14120f';x.beginPath();x.roundRect(8,8,240,240,52);x.fill();
+  const L=[[64,70],[64,128],[64,186]],M=[[128,92],[128,164]],Rr=[[192,60],[192,128],[192,196]];
+  x.lineWidth=7;x.lineCap='round';
+  L.forEach(a=>M.forEach(b=>{x.strokeStyle='#ec6a4f';x.beginPath();x.moveTo(...b);x.lineTo(...a);x.stroke();}));
+  M.forEach(a=>Rr.forEach(b=>{x.strokeStyle='#a6a3d6';x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke();}));
+  const dot=(p,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(p[0],p[1],r,0,7);x.fill();};
+  L.forEach(p=>{x.fillStyle='#ece8e2';x.fillRect(p[0]-13,p[1]-13,26,26);});M.forEach(p=>dot(p,20,'#f47230'));Rr.forEach(p=>{x.fillStyle='#a6a3d6';x.beginPath();x.moveTo(p[0],p[1]-15);x.lineTo(p[0]+15,p[1]);x.lineTo(p[0],p[1]+15);x.lineTo(p[0]-15,p[1]);x.fill();});
+  return c.toDataURL('image/png');}
+(async()=>{try{
+  const desktop=await window.claude?.use?.('desktop');const btn=$('#appbtn');
+  if(desktop?.window){document.body.classList.add('app');desktop.app?.dock?.setIcon(drawIcon()).catch(()=>{});return;}
+  const offer=st=>{if(st==='opened'||st==='cancelled')return;const open=st==='installed'&&desktop.install.open;
+    if(open||st==='available'){btn.hidden=false;btn.textContent=open?'앱 열기':'앱으로 설치';btn.onclick=()=>desktop.install[open?'open':'request']().then(offer,()=>{});}else btn.hidden=true;};
+  if(desktop?.install)offer(await desktop.install.state());
+}catch(e){}})();
+// ---------- 데이터 내려받기: Claude 안에서는 downloads, 그 밖(GitHub 등)에서는 보통 링크 ----------
+let DLNS=null;(async()=>{try{DLNS=await window.claude?.use?.('downloads');}catch(e){}})();
+document.querySelectorAll('.dlc').forEach(a=>a.addEventListener('click',async ev=>{
+  if(!DLNS)return;ev.preventDefault();const m=$('#dlmsg');m.textContent='파일 준비 중…';
+  try{const r=await fetch(a.getAttribute('href'));if(!r.ok)throw new Error(r.status);const b=await r.blob();
+    await DLNS.save({filename:a.dataset.f,data:b});m.textContent=`${a.dataset.f} 저장을 넘겼습니다.`;}
+  catch(e){m.textContent=e?.code==='declined'?'저장을 취소했습니다.':e?.code==='rate_limited'?'잠시 뒤 다시 눌러 주세요.':'이 화면에서는 저장할 수 없습니다. 브라우저에서 페이지를 열어 내려받아 주세요.';}}));
+load().then(D=>{init(D);fetch('texts.json').then(r=>r.json()).then(t=>{TX=t;panel();draw();}).catch(()=>{TX={};panel();});}).catch(err=>{$('#load').textContent='데이터를 불러오지 못했습니다 ('+err.message+')';});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+﻿구분,컬럼,설명
+공통,id,"노드 ID (조문: '건축법 제11조', 타법: 법령명, 위임: '건축법 시행령' 등)"
+공통,node_type,건축법 조문 / 타법령 / 하위법령·조례(위임)
+공통,law_kind / ministry,법령 종류 / 소관부처 (타법은 법령 원문 메타데이터 기준)
+조문,"chapter, chapter_name",장 번호·장 명칭
+조문,function_class,"조문 제목·장 기반 규칙분류 8종(건축기준, 인허가·절차, 특례·완화·협정 등)"
+조문,status,현행 / 삭제
+조문,created_date / n_amendments / last_amended,"신설일, 개정 표시(<개정 …>) 고유 일자 수, 최근 개정일"
+조문,n_paragraphs / n_items / n_subitems / n_chars,"항·호·목 수, 공백 제외 글자수"
+조문,deleg_presidential_decree / deleg_ministerial_ordinance / deleg_ordinance,'대통령령'·'국토교통부령'·'조례' 언급 횟수(위임 강도)
+조문,generic_related_law_mentions,'관계 법령/다른 법률' 등 비특정 타법 언급 수
+조문,deemed_approval_phrases,'~한 것으로 본다' 표현 수(인허가 의제 지표)
+조문,defined_terms / actors,"조문에서 정의한 약칭, 등장 행위주체"
+조문,out_internal_articles / in_internal_articles,인용하는 건축법 조문 수 / 이 조문을 인용하는 조문 수
+조문,out_external_laws / out_external_citations / external_laws_cited,인용 타법 수 / 인용 횟수 / 타법 목록
+타법,cited_by_articles / total_citations_received / top_cited_provisions,이 법을 인용한 건축법 조문 수 / 총 인용 횟수 / 많이 인용된 조항(횟수)
+지표,"degree_total, pagerank, betweenness, community",조문+타법 그래프(위임 링크 제외) 기준 연결수·PageRank·매개중심성(무방향)·Louvain 커뮤니티
+지표,"pagerank_internal, hub_score, authority_score","건축법 조문 간 망만으로 계산한 PageRank·HITS(허브=많이 인용하는 조문, 권위=많이 인용되는 조문)"
+엣지,edge_type,내부인용(조문→조문) / 타법인용(조문→법령) / 위임(조문→하위법령·조례)
+엣지,weight,해당 조문 내 인용(언급) 횟수. 범위 인용 '제44조부터 제47조까지'는 각 조문으로 펼쳐 집계
+엣지,cited_provisions,타법인용일 때 인용한 상대 법령의 조(범위는 '제56조~제62조')
+공통,label_full,[법령] 조항번호 조항제목 형식 이름 (타법은 약칭)
+공통,level / parent_id,"위계 단계(법령·장·부처·조)와 바로 위 노드 ID — 건축법: 법령→장→조, 타법: 소관부처→법령→조항"
+타법 조항,article_no / title / chapter,인용된 타법 조항 번호·제목·소속 장(그 법의 현행 원문 기준)
+지표,"pagerank_prov, betweenness_prov, community_prov, degree_prov","조항 단위 인용망(건축법 조문+타법 조항, 조항 미특정 인용은 법령 노드)에서 계산한 PageRank·매개중심성·Louvain 묶음·연결수"
+엣지,edge_type 추가값,포함(위계): 상위→하위 / 타법인용(조→타법조항) / 타법인용(조→법령): 조항 특정 없는 인용
+하위법령,node_type: 하위법령 / 하위법령 장 / 하위법령 조문,"건축법 시행령(대통령령, 2026.11.12 시행)·시행규칙(국토교통부령, 2026.2.27 시행)의 법령→장→조 노드. 시행규칙은 장 구분 없음"
+하위법령,cited_by_articles / total_citations_received (하위법령 조문),이 하위법령 조문이 근거로 언급하는 상위 조문 수 / 언급 횟수
+조문,n_decree_articles / n_rule_articles,이 건축법 조문을 ‘법 제○조’로 부르는 시행령·시행규칙 조문 수
+엣지,위임(법→시행령 조문) / 위임(법→시행규칙 조문) / 위임(시행령→시행규칙 조문),하위 조문 원문의 ‘법 제○조’·‘영 제○조’ 언급을 상위→하위 방향으로 기록. weight=언급 횟수
+엣지,하위법령 내부인용,시행령·시행규칙 안에서 같은 법령의 다른 조를 부르는 인용
+엣지,위임(조→하위법령·조례),이제 ‘지방자치단체 조례’ 대상만 남음(조문 내 ‘조례’ 언급 횟수)
+항,level=항 / node_type: 건축법 항·하위법령 항·타법 항,"조를 ①②… 항으로 나눈 노드. parent_id=소속 조, note=항 첫머리 60자. 항이 하나뿐인 조(번호 없음)는 나누지 않음"
+항,out_internal_articles / cited_by_articles (항 노드),항 단위 엣지 기준 나가는 연결 수 / 들어오는 연결 수
+엣지,"내부인용(항 단위) / 타법인용(항 단위, 조항·법령) / 위임(항 단위) / 하위법령 내부인용(항 단위)","인용이 나온 항에서 출발. 대상은 항이 지정되면 항, 아니면 조(타법은 조항, 조항도 없으면 법령). 같은 조 안 ‘제○항’ 참조 포함. 위임은 상위→하위 방향"
